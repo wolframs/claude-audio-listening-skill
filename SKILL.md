@@ -288,7 +288,7 @@ Optional flags:
 # Append a focus directive to the default prompt
 python scripts/describe_audio.py track.mp3 --prompt-suffix "Pay special attention to the bassline."
 
-# Replace the prompt entirely (see "Two response styles" below)
+# Replace the prompt entirely (see "Response styles" below)
 python scripts/describe_audio.py track.mp3 --prompt "Transcribe spoken content verbatim."
 
 # Two models, both descriptions printed — for anything with a stylistic premise
@@ -313,10 +313,20 @@ starts mid-sentence rather than a shorter description, and MiMo via DeepInfra
 has spent a full 1500 on reasoning and returned nothing. Default is 3000 — you
 pay only for tokens used. The script warns below 800.
 
-## Two response styles
+**3000 is not always enough either — watch the end, not just the start.**
+Verified Oct 2026: `google/gemini-3.8-flash` with a long, open-ended,
+first-person prompt (feelings + factual questions in one) on a 3:33 track
+returned a description that stopped mid-sentence ("However, the track begins
+to"), no error, no warning. The script only flags a *fully empty* response as
+a reasoning-budget problem; a partial one passes through silently. The same
+prompt shape at `--max-tokens 8000` came back complete. For open-ended or
+multi-part prompts, start at 8000. If a description ends mid-sentence, it is
+the budget, not the model: rerun higher, don't reinterpret the fragment.
 
-The prompt strongly shapes the *character* of the response. Two distinct modes
-are worth knowing:
+## Response styles
+
+The prompt strongly shapes the *character* of the response. Three distinct
+modes are worth knowing:
 
 **Default — evocative prose.** The bundled default prompt asks for specific,
 felt description: instrumentation by timbre ("warm sawtooth growl,"
@@ -335,6 +345,24 @@ when given a shorter, more administrative prompt. Useful when the user wants to
 python scripts/describe_audio.py track.mp3 \
   --prompt "Describe this track in exquisite detail so it can be parsed by a text-only-modality LLM."
 ```
+
+**First-person "feels" prompt** — ask the listener how the track *lands with
+it*: where it grabbed, where it lost it, what felt hollow or overdone, with
+quoted lyrics and timestamps. Verified Oct 2026 on gemini-3.8-flash: honest,
+specific, willing to call a moment cheesy. Two side benefits. The quoted
+lyrics with timestamps double as a silent-drop check (the prompt can't supply
+them), and asking for criticism alongside appreciation keeps it from turning
+into a rave. Use `--max-tokens 8000` (see above).
+
+```bash
+python scripts/describe_audio.py track.mp3 --shrink --max-tokens 8000 \
+  --prompt "Listen to the whole track. I'm not asking for a review — how does it land with you? First person, honest, including uncertainty: where did it grab you, where did it lose you, what felt hollow or overdone? Quote the words you actually heard, with timestamps. Plain prose, no lists."
+```
+
+Reaction is context-relative, not absolute: the same spoken-word breakdown
+move "stopped me cold" in one track and read as "overly theatrical and a bit
+cheesy" in its sibling track a day later. Report reactions as reactions to
+*this* track, not as a verdict on the device.
 
 Same model, same audio, very different output character. The choice depends
 on the user's intent — feel vs. analyze.
@@ -423,7 +451,8 @@ A $1/month spend cap is plenty for personal use. Set one — see
 - **Silent death in a sandbox**: empty stdout *and* empty stderr almost always
   means the process was reaped between tool calls. Re-run in the foreground
   with `--shrink`; do not debug the script
-- **Content starting mid-sentence**: `--max-tokens` too low for a thinking model
+- **Content starting or ending mid-sentence**: `--max-tokens` too low for a
+  thinking model. A cut-off *ending* is not flagged by the script; rerun at 8000
 - **Empty description with no HTTP error**: usually the model spent
   `--max-tokens` on reasoning — the output says so when that's the cause; raise
   it. Otherwise retry, or `--ignore-providers` the provider named in the output
@@ -490,6 +519,18 @@ The cheapest and most informative image. At a glance:
 - `--spectrum-mode separate` draws L and R as two panels. Near-identical
   panels mean the passage is essentially mono; visible differences mean real
   stereo width.
+
+**The spectrogram shows the mix, not the instruments.** It cannot tell you
+whether *one* element is filtered. Verified Oct 2026: a track prompted with
+"drums muffled behind glass until the final chorus." The relay heard muffled
+drums in the early drops and a clear, bright rhythm section at the final drop.
+The spectrogram showed those early drops already reaching the codec ceiling —
+which looked like a contradiction and is not one: strings, vocals and hats can
+fill the top band while the drums underneath stay dull. Full-bandwidth energy
+in a section rules out a lowpass on the *whole mix*, nothing more. What the
+picture did confirm was the structure: the relay's section boundaries matched
+the spectrogram within a few seconds. Use the picture to check *where* things
+change; for *which instrument* changed, the relay is the only witness.
 
 ## Reading the numbers
 
